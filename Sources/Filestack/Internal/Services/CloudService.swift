@@ -32,20 +32,13 @@ class CloudService {
             params["token"] = token
         }
 
+        var cloud: [String: Any] = ["path": path]
+
         if let pageToken = pageToken {
-            params["clouds"] = [
-                provider.description: [
-                    "path": path,
-                    "next": pageToken,
-                ],
-            ]
-        } else {
-            params["clouds"] = [
-                provider.description: [
-                    "path": path,
-                ],
-            ]
+            cloud["next"] = pageToken
         }
+
+        params["clouds"] = [provider.description: cloudParams(cloud, for: provider)]
 
         if let security = security {
             params["policy"] = security.encodedPolicy
@@ -67,11 +60,8 @@ class CloudService {
             "apikey": apiKey,
             "flow": "mobile",
             "clouds": [
-                provider.description: [
-                    "path": path,
-                    "store": storeOptions.asDictionary(),
-                ],
-            ]
+                provider.description: cloudParams(["path": path, "store": storeOptions.asDictionary()], for: provider),
+            ],
         ]
 
         if let token = token {
@@ -106,5 +96,16 @@ class CloudService {
         ]
 
         return session.jsonRequest(url, payload: params)
+    }
+
+    /// Google Drive has no Google Picker on mobile, so ask the API for the Filestack UI mode: it requests
+    /// `drive.readonly` and returns folder contents instead of an empty list (FS-13835).
+    private func cloudParams(_ params: [String: Any], for provider: CloudProvider) -> [String: Any] {
+        guard provider == .googleDrive else { return params }
+
+        var params = params
+        params["google_drive_picker_ui"] = "filestack"
+
+        return params
     }
 }
